@@ -1,115 +1,100 @@
 # Agest Desktop
 
-Aplicacion de escritorio para el sistema TPV de ASoft, construida con Electron. Envuelve la aplicacion web [apptpv.asoft.es](https://apptpv.asoft.es) en un cliente nativo con soporte para impresion de tickets POS.
+Aplicación de escritorio del TPV de ASoft. Envuelve la aplicación web [apptpv.asoft.es](https://apptpv.asoft.es) en una ventana nativa con impresión directa de tickets y comandas.
 
-## Caracteristicas
+Desde la 2.0 está hecha con [Tauri 2](https://tauri.app) (Rust) en lugar de Electron: usa el WebView2 del sistema (el motor de Edge, que ya viene con Windows 10/11) en vez de llevar un Chromium propio.
 
-- Cliente de escritorio nativo multiplataforma (Windows, macOS, Linux)
-- Impresion de tickets mediante impresoras POS (via `electron-pos-printer`)
-- Modo pantalla completa para uso en terminales de punto de venta
-- Sesion persistente entre reinicios de la aplicacion
+| | Electron (1.x) | Tauri (2.x) |
+|---|---|---|
+| Instalador | ~100 MB | unos pocos MB (+ WebView2 si falta) |
+| Navegador | Chromium propio en cada TPV | WebView2 compartido con Windows |
+| Memoria y arranque | proceso de Node + Chromium | proceso nativo en Rust + WebView2 |
 
-## Requisitos
+## Características
 
-- [Node.js](https://nodejs.org/) >= 18
-- npm
+- Misma API para el TPV web (`window.electron`), así que la web funciona igual con las dos versiones.
+- Impresión directa de tickets y comandas por la impresora configurada, al ancho del rollo.
+- Pantalla de carga local, vigilancia de carga y pantalla de error con "Reintentar".
+- Pantalla completa, instancia única, sin menú contextual ni zoom táctil accidental.
+- Actualización desde **Ajustes > General > Aplicación de escritorio**.
+- Al pasar de la 1.x recupera los ajustes guardados (impresoras, papel, sesión).
+- Log del proceso principal en Ajustes y en `%LOCALAPPDATA%\es.asoft.tpv\logs\tpv.log`.
 
-## Instalacion
+## Requisitos para desarrollar
+
+- [Rust](https://rustup.rs) estable
+- Node.js >= 18 (solo para la CLI de Tauri)
+- Windows: WebView2 (ya viene con Windows 10/11)
+- Linux: `libwebkit2gtk-4.1-dev librsvg2-dev`
 
 ```bash
-git clone https://github.com/asoft-sl/agest-desktop.git
-cd agest-desktop
 npm install
+npm start          # tauri dev
+npm run build      # instalador en src-tauri/target/release/bundle/
 ```
 
-## Uso
+## Impresión
 
-### Desarrollo
+El TPV llama a `window.electron.printTicket(data, options)` con las líneas del ticket (HTML) y las opciones de siempre (`printerName`, `silent`, `preview`, `pageSize`, `copies`). La aplicación:
+
+1. Maqueta el ticket en una ventana oculta al ancho del rollo en píxeles (80 mm → 302 px, 58 mm → 219 px, como hacía electron-pos-printer) y con los mismos estilos de base.
+2. Espera a que carguen imágenes y fuentes y mide el alto del ticket.
+3. **Decide el papel.** Si la impresora declara un formulario del ancho del rollo (en Windows, `DeviceCapabilitiesW`), se pide ese formulario tal cual: es papel que el driver conoce y no sustituye por A4. Si no declara ninguno, se manda el ancho del rollo por el alto del ticket.
+4. Imprime con `ICoreWebView2_16::Print` (Windows) o `WebKitPrintOperation` (Linux), sin diálogo, y resuelve cuando el trabajo está en la cola de impresión. Si el sistema no confirma en 45 s responde `[TimedOutError]`, que el TPV trata como "no confirmado" sin reimprimir.
+
+Los saltos de página forzados del HTML del ticket se anulan: cada impresión es un solo documento y solo añadían una página en blanco (papel tirado en un rollo).
+
+La ventana de impresión se reutiliza entre impresiones y se cierra sola tras dos minutos sin imprimir, para devolver la memoria en equipos justos.
+
+### Autoprueba
 
 ```bash
-npm start
+asoft-tpv --selftest "Nombre impresora" [--selftest-comanda "Otra"] [--selftest-out informe.json]
 ```
 
-### Generar ejecutable
+Imprime un ticket de venta (80 mm) y una comanda (58 mm), generados con el mismo código del TPV web, por el mismo camino que el TPV, y sale con código 0 si los dos llegaron a la cola. La CI la ejecuta en cada push:
 
-```bash
-npm run package
-```
+- **Linux:** impresora CUPS-PDF bajo Xvfb.
+- **Windows:** impresoras con el driver *Microsoft Print To PDF* volcando a fichero (`scripts/print-selftest.ps1`), es decir, la cola de impresión real de Windows.
 
-### Crear instalador
-
-```bash
-npm run make
-```
-
-Los instaladores se generan en el directorio `out/` para la plataforma actual:
-
-| Plataforma | Formato          |
-|------------|------------------|
-| Windows    | Squirrel (.exe)  |
-| macOS      | ZIP              |
-| Linux      | DEB, RPM         |
+Y comprueba el PDF que recibe la impresora (`scripts/check-pdf.py`): una página, del ancho del rollo y con el texto del ticket.
 
 ## Publicar una versión
 
-Las releases se compilan solas en GitHub Actions: basta con publicar una
-etiqueta y el instalador de Windows aparece en la sección Releases del repo.
+Las releases se compilan solas en GitHub Actions al publicar una etiqueta:
 
 ```bash
-# 1. Sube los cambios
-git add .
-git commit -m "feat: ..."
-git push origin main
-
-# 2. Publica la etiqueta con la versión (v1.0, v1.1, v2.0...)
-git tag v1.1
-git push origin v1.1
+git tag v2.0.1
+git push origin v2.0.1
 ```
 
-La Actions compila con `npm run make`, sube el `.exe` como artefacto y abre la
-release con las notas de cambios y el instalador adjunto. También se puede
-lanzar a mano desde **Actions > Release > Run workflow**, pero sin publicar
-etiqueta no se crea ninguna release.
+La Action pone la versión de la etiqueta, compila el instalador NSIS, **ejecuta la autoprueba de impresión** (si falla no se publica nada) y abre la release con el `.exe` adjunto.
 
-El TPV descarga la última versión desde **Ajustes > General > Aplicación de
-escritorio**, así que la release tiene que dejar el `.exe` como adjunto.
+## Paso de la 1.x (Electron) a la 2.x (Tauri)
 
-## Estructura del proyecto
+- El actualizador de la 1.x espera un instalador de Squirrel y con el de NSIS se quedaría colgado, así que el TPV web no lo usa con la 1.x (solo usa el de la 2.x, `window.electron.__tauri`) y ofrece la descarga manual. La primera vez hay que instalar la 2.x a mano.
+- La 2.x se instala por usuario, sin permisos de administrador, y crea sus propios accesos directos. La 1.x se puede desinstalar después desde "Aplicaciones instaladas".
+- Al primer arranque, la 2.x lee el `localStorage` que guardó la 1.x (`%APPDATA%\Asoft TPV\Partitions\tpv`) y copia al TPV lo que no exista ya: impresora de tickets y de comandas, tamaños de papel, sesión, tienda...
+- A partir de la 2.x las actualizaciones vuelven a ser desde el propio TPV: descarga, "Instalar" y "Reiniciar"; al reiniciar se instala en silencio y vuelve a abrirse.
+
+## Estructura
 
 ```
 agest-desktop/
-├── src/
-│   ├── index.js       # Proceso principal de Electron
-│   ├── preload.js     # Script de preload (bridge de impresion)
-│   ├── index.html     # Pagina de fallback
-│   └── index.css      # Estilos de fallback
-├── forge.config.js    # Configuracion de Electron Forge
-└── package.json
+├── ui/                       # Pantalla de carga/error y autoprueba (locales)
+├── src-tauri/
+│   ├── src/
+│   │   ├── lib.rs            # Arranque, ventana, vigilancia de carga
+│   │   ├── bridge.js         # window.electron para el TPV web
+│   │   ├── printing/         # Impresión (papel, Windows, Linux)
+│   │   ├── updater.rs        # Actualización desde GitHub Releases
+│   │   ├── migrate.rs        # Ajustes de la versión de Electron
+│   │   ├── webview2.rs       # Ajustes de WebView2
+│   │   └── logs.rs           # Log del proceso principal
+│   ├── capabilities/         # Qué puede llamar cada ventana
+│   └── tauri.conf.json
+└── scripts/                  # Autoprueba de impresión en la CI
 ```
-
-## API expuesta al contexto web
-
-A traves del preload script, la aplicacion web tiene acceso a:
-
-```js
-// Obtener lista de impresoras del sistema
-const printers = await window.electron.getPrinters();
-
-// Imprimir un ticket
-await window.electron.printTicket(data, options);
-```
-
-## El papel de la impresora
-
-El TPV manda en `options.pageSize` el ancho del rollo tal cual (`'80mm'`, `'58mm'`) y Electron lo traduce al tamaño real de pagina, asi que el ancho llega a la impresora. Lo que no llega bien es el alto: cuando `pageSize` es un texto, `electron-pos-printer` pone de alto la altura del contenido del ticket, una medida que no corresponde a ningun formulario del driver. Los drivers de rollo sustituyen ese papel por su propio (normalmente A4) y el ticket sale encogido y centrado sobre el rollo.
-
-Por eso, antes de imprimir, `resolvePageSize()` pregunta a la impresora que formularios declara —en Windows vienen en el `printer-capabilities` que devuelve `getPrinters()`— y si alguno es del ancho del rollo, le pide ese formulario tal cual, que es papel que el driver no va a sustituir. Si la impresora no anuncia ninguno (en macOS y Linux no los anuncian) se manda el rollo como siempre y decide el driver.
-
-## Tecnologias
-
-- [Electron](https://www.electronjs.org/) 40
-- [Electron Forge](https://www.electronforge.io/) 7
-- [electron-pos-printer](https://github.com/nicholowen/electron-pos-printer)
 
 ## Licencia
 

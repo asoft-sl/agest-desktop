@@ -42,8 +42,12 @@ const ALIVE_GRACE: Duration = Duration::from_secs(10);
 ///   quede tapada o minimizada.
 /// - Sin traductor, sin el aviso de "abrir con" y sin el escáner de SmartScreen
 ///   en cada petición, que en un equipo lento se nota.
+///
+/// Todas las ventanas tienen que usar los mismos: WebView2 comparte un único
+/// entorno por carpeta de datos y se niega a crear otro con argumentos
+/// distintos (HRESULT 0x8007139F).
 #[cfg(windows)]
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,msEdgeTranslate \
+pub(crate) const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,msEdgeTranslate \
 --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 
 #[derive(Default)]

@@ -439,12 +439,17 @@ fn render_window<R: Runtime>(
         return Ok(window);
     }
 
-    WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::CustomProtocol(url))
+    let builder = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::CustomProtocol(url))
         .title("Vista previa del ticket")
         .inner_size(width_px, 600.0)
         .visible(false)
         .focused(false)
-        .skip_taskbar(true)
+        .skip_taskbar(true);
+
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(crate::BROWSER_ARGS);
+
+    builder
         .build()
         .map_err(|e| format!("No se ha podido abrir la ventana de impresión: {e}"))
 }
