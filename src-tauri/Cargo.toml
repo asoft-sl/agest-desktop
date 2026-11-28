@@ -1,0 +1,50 @@
+[package]
+name = "asoft-tpv"
+version = "2.0.0"
+description = "Asoft TPV"
+authors = ["ASoft SL <info@asoft.es>"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "asoft_tpv_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["time", "sync", "fs", "io-util"] }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json"] }
+url = "2"
+open = "5"
+rusty-leveldb = "3"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Printing",
+  "Win32_Security",
+  "Win32_Storage_Xps",
+  "Win32_System_Com",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "2", features = ["v2_40"] }
+gtk = "0.18"
+
+[profile.release]
+# El código en Rust no es el cuello de botella (lo es el WebView), así que se
+# prima un binario pequeño, que carga antes en los equipos con disco lento.
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

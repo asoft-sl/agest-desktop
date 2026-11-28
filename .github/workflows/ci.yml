@@ -1,0 +1,139 @@
+name: CI
+
+# En cada push: tests, compilación del instalador de Windows y autoprueba de
+# impresión de verdad (Linux con CUPS-PDF y Windows con la cola de impresión
+# del sistema), comprobando el PDF que recibe la impresora.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux (tests e impresión con CUPS)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev xvfb cups printer-driver-cups-pdf poppler-utils
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Formato
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Compilar
+        working-directory: src-tauri
+        run: cargo build
+
+      - name: Impresora PDF
+        run: |
+          sudo systemctl start cups
+          sudo lpadmin -p TPV_PDF -E -v cups-pdf:/ -P /usr/share/ppd/cups-pdf/CUPS-PDF_opt.ppd
+          sudo lpadmin -d TPV_PDF
+          lpstat -e -d
+
+      - name: Autoprueba de impresión
+        working-directory: src-tauri
+        run: |
+          rm -rf ~/PDF
+          xvfb-run -a ./target/debug/asoft-tpv --selftest TPV_PDF --selftest-out "$RUNNER_TEMP/report.json"
+          cat "$RUNNER_TEMP/report.json"
+          for i in $(seq 1 30); do [ "$(ls ~/PDF/*.pdf 2>/dev/null | wc -l)" -ge 2 ] && break; sleep 1; done
+          ls -l ~/PDF
+
+      - name: Comprobar los PDF
+        run: |
+          pip install pypdfium2 pillow
+          python3 scripts/check-pdf.py "$(ls ~/PDF/*.pdf | sort -V | sed -n 1p)" --width 80
+          python3 scripts/check-pdf.py "$(ls ~/PDF/*.pdf | sort -V | sed -n 2p)" --width 58
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: impresion-linux
+          path: ~/PDF/*.pdf
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows (instalador e impresión)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Compilar el instalador
+        run: npx tauri build
+
+      - name: Autoprueba de impresión
+        shell: pwsh
+        run: ./scripts/print-selftest.ps1 -Exe src-tauri/target/release/asoft-tpv.exe -OutDir "$env:RUNNER_TEMP\tpv-print"
+
+      - name: Comprobar los PDF
+        shell: pwsh
+        run: |
+          pip install pypdfium2 pillow
+          # El driver declara A5: pedir el formulario da exactamente ese papel.
+          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\form.pdf" --width 148 --height 210
+          # "Microsoft Print To PDF" no admite tamaños libres (sustituye por
+          # Letter): se comprueba que llega una página con el ticket. El ancho
+          # exacto del rollo se comprueba en Linux, donde CUPS sí lo admite.
+          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\ticket.pdf"
+          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\comanda.pdf"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: impresion-windows
+          path: ${{ runner.temp }}/tpv-print/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
