@@ -6,7 +6,7 @@ Desde la 2.0 está hecha con [Tauri 2](https://tauri.app) (Rust) en lugar de Ele
 
 | | Electron (1.x) | Tauri (2.x) |
 |---|---|---|
-| Instalador | ~100 MB | unos pocos MB (+ WebView2 si falta) |
+| Instalador | ~100 MB | 3,9 MB (+ WebView2 si falta) |
 | Navegador | Chromium propio en cada TPV | WebView2 compartido con Windows |
 | Memoria y arranque | proceso de Node + Chromium | proceso nativo en Rust + WebView2 |
 
@@ -57,7 +57,10 @@ Imprime un ticket de venta (80 mm) y una comanda (58 mm), generados con el mismo
 - **Linux:** impresora CUPS-PDF bajo Xvfb.
 - **Windows:** impresoras con el driver *Microsoft Print To PDF* volcando a fichero (`scripts/print-selftest.ps1`), es decir, la cola de impresión real de Windows.
 
-Y comprueba el PDF que recibe la impresora (`scripts/check-pdf.py`): una página, del ancho del rollo y con el texto del ticket.
+Y comprueba el PDF que recibe la impresora (`scripts/check-pdf.py`): una página con el ticket (la pinta en el log) y, donde el driver lo permite, el tamaño exacto:
+
+- En Linux, CUPS acepta el ancho del rollo: 80 mm y 58 mm exactos.
+- En Windows, el driver PDF declara A5 y no tiene formularios de rollo: pedir 148 mm da exactamente A5 (el mecanismo de los formularios funciona), y pedir 80 mm lo sustituye por Letter con el ticket encogido y centrado. Eso último es lo que hace cualquier driver sin formulario del ancho del rollo, y es el motivo de elegir el formulario: las térmicas (Epson, Star, POS-80 genéricas...) declaran el suyo (p. ej. "Roll Paper 80 x 297 mm").
 
 ## Publicar una versión
 
