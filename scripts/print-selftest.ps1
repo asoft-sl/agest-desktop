@@ -75,25 +75,25 @@ if ($proc.ExitCode -ne 0) {
     throw "La autoprueba ha fallado (código $($proc.ExitCode))"
 }
 
-# La cola de impresión escribe el PDF después de aceptar el trabajo: se espera
-# a que los dos ficheros existan y no estén abiertos.
-$deadline = (Get-Date).AddSeconds(90)
+# La cola de impresión escribe el PDF después de aceptar el trabajo: se da por
+# escrito cuando la cola de esa impresora está vacía y el fichero tiene tamaño.
+# No se abre en exclusiva: el antivirus o el propio driver pueden tenerlo
+# abierto un rato y eso no significa que falte nada.
 foreach ($p in $printers) {
+    $deadline = (Get-Date).AddSeconds(120)
     while ($true) {
-        $ready = $false
-        if (Test-Path $p.File) {
-            try {
-                $s = [System.IO.File]::Open($p.File, 'Open', 'Read', 'None')
-                $ready = $s.Length -gt 0
-                $s.Close()
-            } catch { }
-        }
-        if ($ready) { break }
+        $jobs = @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue)
+        $file = Get-Item $p.File -ErrorAction SilentlyContinue
+        if ($jobs.Count -eq 0 -and $file -and $file.Length -gt 0) { break }
         if ((Get-Date) -gt $deadline) {
-            Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue | Format-Table | Out-String | Write-Host
+            Write-Host "Trabajos en cola: $($jobs.Count)"
+            $jobs | Format-Table Id, JobStatus, DocumentName, Size | Out-String | Write-Host
+            Write-Host "Fichero: $(if ($file) { "$($file.Length) bytes" } else { 'no existe' })"
             throw "La impresora $($p.Name) no ha generado $($p.File)"
         }
         Start-Sleep -Milliseconds 500
     }
+    # Un último margen para que el driver cierre el fichero.
+    Start-Sleep -Seconds 1
     Write-Host "$($p.Name): $((Get-Item $p.File).Length) bytes en $($p.File)"
 }
