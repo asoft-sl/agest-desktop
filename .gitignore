@@ -90,3 +90,7 @@ typings/
 
 # Electron-Forge
 out/
+
+# Tauri
+src-tauri/target/
+src-tauri/gen/

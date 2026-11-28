@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Asoft TPV - Autoprueba</title>
+  <!--
+    Autoprueba de impresión (asoft-tpv --selftest <impresora>). Imprime un
+    ticket de venta y una comanda, generados con GenerateTicketExample y
+    GenerateComanda del TPV web, por el mismo camino que el TPV: window.electron
+    -> comando print_ticket -> ventana oculta -> motor de impresión del sistema.
+    La usa la integración continua para comprobar que la impresión funciona.
+  -->
+</head>
+<body>
+  <pre id="out">Imprimiendo…</pre>
+  <script>
+    var TICKET = "\u003cdiv style=\"page-break-after:always\">\u003cdiv style=\"font-family:sans-serif;margin-right:30px;margin-left:10px\">\u003cdiv style=\"display:flex;justify-content:center;align-items:center\">\u003cdiv style=\"display:flex;justify-content:center;align-items:center;background-color:#c4c4c4;color:#000;border-radius:15px;width:50px;height:50px;margin-right:10px;font-size:30px;margin-top:10px;margin-bottom:20px\">\u003csvg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" aria-hidden=\"true\" role=\"img\" class=\"iconify iconify--mdi\" width=\"1em\" height=\"1em\" viewBox=\"0 0 24 24\">\u003cpath fill=\"currentColor\" d=\"M12 18H6v-4h6m9 0v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6m0-10H4v2h16z\">\u003c/path>\u003c/svg>\u003c/div>\u003c/div>\u003cdiv style=\"font-size:20px\">\u003cstrong>Negocio de ejemplo\u003c/strong>\u003c/div>\u003cdiv style=\"font-size:15px\">\u003cdiv>\u003cstrong>Av. de la Constitución, 1\u003c/strong>\u003c/div>\u003cdiv>\u003cstrong>CIF: 123456789\u003c/strong>\u003c/div>\u003cdiv style=\"display:flex;justify-content:space-between;align-items:start;margin-top:10px\">\u003cstrong>Fecha: 12/12/2021\u003c/strong>\u003cstrong>Tiket: 1\u003c/strong>\u003c/div>\u003cdiv style=\"margin-top:20px;margin-bottom:20px\">\u003cdiv style=\"margin-bottom:10px;margin-top:10px\">\u003cstrong>Productos\u003c/strong>\u003c/div>\u003ctable>\u003ctr>\u003cth>Cant.\u003c/th>\u003cth>Producto\u003c/th>\u003cth>Precio\u003c/th>\u003cth>Total\u003c/th>\u003c/tr>\u003ctr>\u003ctd>1\u003c/td>\u003ctd>COCACOLA\u003c/td>\u003ctd>2.00€\u003c/td>\u003ctd>2.00€\u003c/td>\u003c/tr>\u003c/table>\u003cdiv style=\"text-align:right;margin-top:10px;margin-bottom:10px;font-size:10px\">\u003cstrong>Subtotal: 2.00€\u003c/strong>\u003c/div>\u003cdiv style=\"margin-top:10px;margin-bottom:10px\">\u003cstrong>Impuestos Aplicados\u003c/strong>\u003c/div>\u003cdiv>\u003ctable>\u003ctr>\u003cth>Concepto\u003c/th>\u003cth>Cantidad\u003c/th>\u003c/tr>\u003ctr>\u003ctd>IVA 10%\u003c/td>\u003ctd>0.20€\u003c/td>\u003c/tr>\u003c/table>\u003cdiv style=\"text-align:right;font-size:10px;margin-top:10px\">\u003cstrong>Subtotal Impuestos: 0.20€\u003c/strong>\u003c/div>\u003c/div>\u003cdiv style=\"text-align:center;font-size:20px;margin-top:20px\">\u003cdiv>\u003cstrong>TOTAL\u003c/strong>\u003c/div>\u003cdiv style=\"font-size:25px\">\u003cstrong>2.00€\u003c/strong>\u003c/div>\u003c/div>\u003c/div>\u003cdiv style=\"margin-top:20px;margin-bottom:60px;text-align:center\">\u003cp>Gracias por su visita\u003c/p>\u003c/div>\u003c/div>\u003c/div>\u003c/div>";
+    var COMANDA = "\u003cdiv style=\"page-break-after:always\">\u003cdiv style=\"font-family:sans-serif;margin-right:30px;margin-left:10px\">\u003cdiv style=\"font-size:15px\">\u003cdiv>\u003cstrong>Comanda\u003c/strong>\u003c/div>\u003cdiv>Mesa 4\u003c/div>\u003cdiv>Sin prisa\u003c/div>\u003cdiv style=\"margin-top:20px;margin-bottom:20px\">\u003cdiv style=\"margin-bottom:10px;margin-top:10px\">\u003cstrong>Productos\u003c/strong>\u003c/div>\u003ctable style=\"font-size:10px;font-weight:600\">\u003ctr>\u003cth>Cant.\u003c/th>\u003cth>Producto\u003c/th>\u003c/tr>\u003ctr style=\"font-weight:600\">\u003ctd>2\u003c/td>\u003ctd>Hamburguesa clásica\u003c/td>\u003c/tr>\u003ctr style=\"font-size:10px;font-weight:600\">\u003ctd>\u003c/td>\u003ctd>+ \u003c!-- -->Sin \u003c!-- -->Cebolla\u003c!-- --> \u003c/td>\u003c/tr>\u003ctr style=\"font-size:10px;font-weight:600\">\u003ctd>\u003c/td>\u003ctd>+ \u003c!-- -->Con \u003c!-- -->Bacon\u003c!-- --> \u003c!-- -->(1.50€)\u003c/td>\u003c/tr>\u003ctr style=\"font-weight:600\">\u003ctd>1\u003c/td>\u003ctd>Ensalada César\u003c/td>\u003c/tr>\u003c/table>\u003c/div>\u003cdiv style=\"margin-top:20px;margin-bottom:60px;text-align:center\">\u003cp>Gracias\u003c/p>\u003c/div>\u003c/div>\u003c/div>\u003c/div>";
+    (async function () {
+      var params = new URLSearchParams(location.search);
+      var printer = params.get('printer') || null;
+      var comandaPrinter = params.get('comanda') || printer;
+      var report = { ok: false };
+      function lines(html) {
+        // Lo mismo que manda printTicket() en agest-tpv/src/api/printer.js.
+        return [
+          { type: 'text', value: html, style: {} },
+          { type: 'text', value: '<div></div>', style: { fontSize: '20px', textAlign: 'center', height: '60px' } },
+        ];
+      }
+      var base = {
+        preview: false, printBackground: true, margins: { marginType: 'none' }, copies: 1,
+        printerName: printer, timeOutPerLine: 4000, silent: true,
+      };
+      try {
+        report.bridge = !!(window.electron && window.electron.__tauri);
+        report.version = window.electron.version;
+        var printers = await window.electron.getPrinters();
+        report.printers = printers.map(function (p) { return p.name + (p.isDefault ? ' (predeterminada)' : ''); });
+        report.ticket = await window.electron.printTicket(lines(TICKET), Object.assign({}, base, { pageSize: '80mm' }));
+        report.comanda = await window.electron.printTicket(lines(COMANDA), Object.assign({}, base, { pageSize: '58mm', printerName: comandaPrinter }));
+        report.ok = report.ticket === true && report.comanda === true;
+      } catch (e) {
+        report.error = String((e && e.message) || e);
+      }
+      document.getElementById('out').textContent = JSON.stringify(report, null, 2);
+      window.__TAURI_INTERNALS__.invoke('selftest_done', { report: report });
+    })();
+  </script>
+</body>
+</html>

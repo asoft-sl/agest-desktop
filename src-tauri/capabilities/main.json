@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "La ventana del TPV: la página de carga local y la aplicación web de producción.",
+  "windows": ["main"],
+  "local": true,
+  "remote": {
+    "urls": ["https://apptpv.asoft.es", "https://apptpv.asoft.es/*"]
+  },
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-printers",
+    "allow-print-ticket",
+    "allow-retry-load",
+    "allow-report-load-error",
+    "allow-page-alive",
+    "allow-app-info",
+    "allow-main-log-get",
+    "allow-migration-done",
+    "allow-selftest-done",
+    "allow-updater-get-state",
+    "allow-updater-start",
+    "allow-updater-install",
+    "allow-updater-finish",
+    "allow-updater-check"
+  ]
+}
