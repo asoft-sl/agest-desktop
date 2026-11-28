@@ -10,6 +10,27 @@ from pypdf import PdfReader
 MM_PER_PT = 25.4 / 72
 
 
+def preview(path):
+    """Pinta la página en el log como texto, para ver cómo ha salido sin
+    descargar el PDF."""
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        return
+    page = pdfium.PdfDocument(path)[0]
+    w, h = page.get_size()
+    cols = 70
+    scale = cols / w
+    img = page.render(scale=scale * 2).to_pil().convert("L")
+    img = img.resize((cols, max(1, int(h * scale * 0.5))))
+    px = img.load()
+    print("  +" + "-" * cols + "+")
+    for y in range(img.height):
+        row = "".join("#" if px[x, y] < 100 else "+" if px[x, y] < 200 else " " for x in range(cols))
+        print("  |" + row + "|")
+    print("  +" + "-" * cols + "+")
+
+
 def main():
     path, width = sys.argv[1], float(sys.argv[2])
     expected = sys.argv[3] if len(sys.argv) > 3 else None
@@ -29,6 +50,7 @@ def main():
         errors.append(f"se esperaba un ancho de {width} mm y es de {w:.1f} mm")
     if expected and expected.lower() not in text.lower():
         errors.append(f"no aparece el texto {expected!r}")
+    preview(path)
     if errors:
         print("  ERROR: " + "; ".join(errors))
         sys.exit(1)

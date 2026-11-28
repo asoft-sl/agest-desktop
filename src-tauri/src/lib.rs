@@ -221,6 +221,7 @@ fn migration_done<R: Runtime>(app: AppHandle<R>) {
 struct Selftest {
     printer: Option<String>,
     comanda: Option<String>,
+    form: Option<String>,
     out: Option<std::path::PathBuf>,
 }
 
@@ -233,6 +234,9 @@ fn selftest_from_args() -> Option<Selftest> {
     }
     if let Some(i) = args.iter().position(|a| a == "--selftest-comanda") {
         cfg.comanda = args.get(i + 1).cloned();
+    }
+    if let Some(i) = args.iter().position(|a| a == "--selftest-form") {
+        cfg.form = args.get(i + 1).cloned();
     }
     if let Some(i) = args.iter().position(|a| a == "--selftest-out") {
         cfg.out = args.get(i + 1).map(Into::into);
@@ -285,6 +289,9 @@ fn create_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWi
             }
             if let Some(p) = &cfg.comanda {
                 query.append_pair("comanda", p);
+            }
+            if let Some(p) = &cfg.form {
+                query.append_pair("form", p);
             }
             format!("selftest.html?{}", query.finish())
         }

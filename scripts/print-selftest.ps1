@@ -15,7 +15,8 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $printers = @(
     @{ Name = 'TPV Ticket';  File = (Join-Path $OutDir 'ticket.pdf') },
-    @{ Name = 'TPV Comanda'; File = (Join-Path $OutDir 'comanda.pdf') }
+    @{ Name = 'TPV Comanda'; File = (Join-Path $OutDir 'comanda.pdf') },
+    @{ Name = 'TPV Formulario'; File = (Join-Path $OutDir 'form.pdf') }
 )
 
 Get-Service Spooler | Format-Table -AutoSize | Out-String | Write-Host
@@ -34,7 +35,7 @@ Get-Printer | Format-Table Name, DriverName, PortName -AutoSize | Out-String -Wi
 $report = Join-Path $OutDir 'report.json'
 Remove-Item $report -ErrorAction SilentlyContinue
 
-$args = @('--selftest', '"TPV Ticket"', '--selftest-comanda', '"TPV Comanda"', '--selftest-out', "`"$report`"")
+$args = @('--selftest', '"TPV Ticket"', '--selftest-comanda', '"TPV Comanda"', '--selftest-form', '"TPV Formulario"', '--selftest-out', "`"$report`"")
 $proc = Start-Process -FilePath $Exe -ArgumentList $args -PassThru
 if (-not $proc.WaitForExit(180000)) {
     $proc | Stop-Process -Force

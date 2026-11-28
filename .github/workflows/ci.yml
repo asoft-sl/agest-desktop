@@ -115,7 +115,8 @@ jobs:
       - name: Comprobar los PDF
         shell: pwsh
         run: |
-          pip install pypdf
+          pip install pypdf pypdfium2
+          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\form.pdf" 148 "Negocio de ejemplo"
           python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\ticket.pdf" 80 "Negocio de ejemplo"
           python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\comanda.pdf" 58 "Hamburguesa"
 
