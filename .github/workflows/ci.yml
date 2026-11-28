@@ -70,9 +70,9 @@ jobs:
 
       - name: Comprobar los PDF
         run: |
-          pip install pypdf
-          python3 scripts/check-pdf.py "$(ls ~/PDF/*.pdf | sort -V | sed -n 1p)" 80
-          python3 scripts/check-pdf.py "$(ls ~/PDF/*.pdf | sort -V | sed -n 2p)" 58
+          pip install pypdfium2 pillow
+          python3 scripts/check-pdf.py "$(ls ~/PDF/*.pdf | sort -V | sed -n 1p)" --width 80
+          python3 scripts/check-pdf.py "$(ls ~/PDF/*.pdf | sort -V | sed -n 2p)" --width 58
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -115,10 +115,14 @@ jobs:
       - name: Comprobar los PDF
         shell: pwsh
         run: |
-          pip install pypdf pypdfium2
-          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\form.pdf" 148 "Negocio de ejemplo"
-          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\ticket.pdf" 80 "Negocio de ejemplo"
-          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\comanda.pdf" 58 "Hamburguesa"
+          pip install pypdfium2 pillow
+          # El driver declara A5: pedir el formulario da exactamente ese papel.
+          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\form.pdf" --width 148 --height 210
+          # "Microsoft Print To PDF" no admite tamaños libres (sustituye por
+          # Letter): se comprueba que llega una página con el ticket. El ancho
+          # exacto del rollo se comprueba en Linux, donde CUPS sí lo admite.
+          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\ticket.pdf"
+          python scripts/check-pdf.py "$env:RUNNER_TEMP\tpv-print\comanda.pdf"
 
       - uses: actions/upload-artifact@v7
         if: always()

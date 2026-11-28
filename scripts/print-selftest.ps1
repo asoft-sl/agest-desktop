@@ -21,6 +21,30 @@ $printers = @(
 
 Get-Service Spooler | Format-Table -AutoSize | Out-String | Write-Host
 
+# Formularios de rollo como los que declaran los drivers de las térmicas. Si
+# el driver los ofrece, el TPV tiene que elegirlos (ver el log de la
+# autoprueba: "80mm -> Rollo 80 x 297 mm").
+Add-Type -Namespace Tpv -Name Forms -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public struct FORM_INFO_1 { public uint Flags; public string pName; public int cx; public int cy; public int left; public int top; public int right; public int bottom; }
+[DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern bool OpenPrinter(string name, out IntPtr h, IntPtr d);
+[DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern bool AddForm(IntPtr h, uint level, ref FORM_INFO_1 form);
+[DllImport("winspool.drv", SetLastError = true)]
+public static extern bool ClosePrinter(IntPtr h);
+'@
+foreach ($roll in @(@{ Name = 'Rollo 80 x 297 mm'; W = 80000; H = 297000 }, @{ Name = 'Rollo 58 x 297 mm'; W = 58000; H = 297000 })) {
+    $h = [IntPtr]::Zero
+    if ([Tpv.Forms]::OpenPrinter($null, [ref]$h, [IntPtr]::Zero)) {
+        $f = New-Object Tpv.Forms+FORM_INFO_1
+        $f.pName = $roll.Name; $f.cx = $roll.W; $f.cy = $roll.H; $f.right = $roll.W; $f.bottom = $roll.H
+        $ok = [Tpv.Forms]::AddForm($h, 1, [ref]$f)
+        Write-Host "Formulario $($roll.Name): $ok"
+        [void][Tpv.Forms]::ClosePrinter($h)
+    }
+}
+
 foreach ($p in $printers) {
     Remove-Item $p.File -ErrorAction SilentlyContinue
     if (-not (Get-PrinterPort -Name $p.File -ErrorAction SilentlyContinue)) {
